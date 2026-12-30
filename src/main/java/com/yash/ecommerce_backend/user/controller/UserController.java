@@ -1,4 +1,6 @@
 package com.yash.ecommerce_backend.user.controller;
+import com.yash.ecommerce_backend.user.dto.ResetPasswordRequest;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.yash.ecommerce_backend.user.UserResponse;
 import com.yash.ecommerce_backend.user.dto.UserRequest;
@@ -7,7 +9,6 @@ import com.yash.ecommerce_backend.user.enums.Role;
 import com.yash.ecommerce_backend.user.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -43,6 +44,18 @@ public class UserController {
     @PreAuthorize("hasRole('ADMIN')")
     public String adminTest(){
         return "Welcome Admin!";
+    }
+    @PutMapping("/admin/reset-password")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<String> resetPassword(
+            @Valid @RequestBody ResetPasswordRequest request) {
+
+        userService.resetPassword(
+                request.getEmail(),
+                request.getNewPassword()
+        );
+
+        return ResponseEntity.ok("Password reset successfully");
     }
 
 }

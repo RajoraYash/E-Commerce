@@ -4,12 +4,16 @@ import com.yash.ecommerce_backend.category.repository.CategoryRepository;
 import com.yash.ecommerce_backend.product.entity.Product;
 import com.yash.ecommerce_backend.product.repository.ProductRepository;
 import com.yash.ecommerce_backend.product.service.ProductService;
+import com.yash.ecommerce_backend.user.entity.User;
+import com.yash.ecommerce_backend.user.enums.Role;
+import com.yash.ecommerce_backend.user.repository.UserRepository;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import com.yash.ecommerce_backend.common.exception.ProductNotFoundException;
 import com.yash.ecommerce_backend.common.exception.CategoryNotFoundException;
 import com.yash.ecommerce_backend.common.exception.DuplicateSkuException;
-
 import java.math.BigDecimal;
+import org.springframework.security.access.AccessDeniedException;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -18,10 +22,13 @@ import org.springframework.data.domain.Pageable;
 public class ProductServiceImpl implements ProductService {
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
+    private final UserRepository userRepository;
     public ProductServiceImpl(ProductRepository productRepository
-    ,CategoryRepository categoryRepository){
+    ,CategoryRepository categoryRepository
+    ,UserRepository userRepository){
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -32,6 +39,14 @@ public class ProductServiceImpl implements ProductService {
                        "Category not found with id " + categoryId)
                );
        product.setCategory(category);
+        String email = SecurityContextHolder.getContext()
+                .getAuthentication()
+                .getName();
+
+        User seller = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        product.setSeller(seller);
        if(productRepository.existsBySku(product.getSku())){
            throw new DuplicateSkuException(
                    "Product already exists with sku " + product.getSku()
@@ -50,6 +65,7 @@ public class ProductServiceImpl implements ProductService {
                 .orElseThrow(()-> new ProductNotFoundException(
                         "Product not Found with id " + id
                 ));
+        verifyProductOwnership(existingProduct);
         Long categoryId = product.getCategory().getId();
         Category category = categoryRepository.findById(categoryId)
                         .orElseThrow(()-> new CategoryNotFoundException(
@@ -75,7 +91,27 @@ public class ProductServiceImpl implements ProductService {
         Product product  = productRepository.findById(id)
                 .orElseThrow(()-> new ProductNotFoundException(
                         "Product not found with id " + id));
-            productRepository.delete(product);
+        verifyProductOwnership(product);
+        productRepository.delete(product);
+    }
+    private void verifyProductOwnership(Product product) {
+
+        String email = SecurityContextHolder.getContext()
+                .getAuthentication()
+                .getName();
+
+        User currentUser = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (currentUser.getRole() == Role.ADMIN) {
+            return;
+        }
+
+        if (!currentUser.getId().equals(product.getSeller().getId())) {
+            throw new AccessDeniedException(
+                    "You are not allowed to manage this product"
+            );
+        }
     }
     @Override
     public Page<Product> getAllProducts(Pageable pageable){

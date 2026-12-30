@@ -1,5 +1,6 @@
 package com.yash.ecommerce_backend.product.entity;
 import com.yash.ecommerce_backend.category.entity.Category;
+import com.yash.ecommerce_backend.user.entity.User;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -44,4 +45,7 @@ public class Product {
     @ManyToOne(fetch = FetchType.LAZY,optional = false)
     @JoinColumn(name = "category_id",nullable = false)
     private Category category;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "seller_id", nullable = false)
+    private User seller;
 }
